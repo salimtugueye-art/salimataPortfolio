@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -14,16 +15,19 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader, SiteFooter } from "@/components/portfolio-shell";
 import { Button } from "@/components/ui/button";
+import { SitePreferencesProvider, useSitePreferences } from "@/lib/site-preferences";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
+  const { t } = useSitePreferences();
   return (
     <div className="page-width not-found">
-      <span className="eyebrow justify-center">Un petit détour</span>
+      <span className="eyebrow justify-center">{t("Un petit détour")}</span>
       <h1>404</h1>
-      <h2>Cette page reste à trouver.</h2>
-      <p>Le lien a peut-être changé. Retrouvons-nous à l’accueil.</p>
+      <h2>{t("Cette page reste à trouver.")}</h2>
+      <p>{t("Le lien a peut-être changé. Retrouvons-nous à l’accueil.")}</p>
       <Button variant="portfolio" size="portfolio" asChild>
-        <Link to="/">Retour à l’accueil</Link>
+        <Link to="/">{t("Retour à l’accueil")}</Link>
       </Button>
     </div>
   );
@@ -93,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/image.salimtou-logo.png", type: "image/png" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -124,14 +128,37 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const isAdminRoute = useRouterState({ select: (state) => state.location.pathname.startsWith("/admin") });
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SiteHeader />
-      <main id="contenu">
-        <Outlet />
-      </main>
-      <SiteFooter />
+      <SitePreferencesProvider>
+        {isAdminRoute ? <Outlet /> : <>
+          <PortfolioVisitTracker />
+          <SiteHeader />
+          <main id="contenu"><Outlet /></main>
+          <SiteFooter />
+        </>}
+      </SitePreferencesProvider>
     </QueryClientProvider>
   );
 }
+
+function PortfolioVisitTracker() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => {
+    if (pathname.startsWith("/admin")) return;
+    const key = "portfolio-visit-recorded";
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+      void supabase.rpc("record_portfolio_visit").then(({ error }) => {
+        if (error) window.sessionStorage.removeItem(key);
+      });
+    } catch {
+      // Storage can be unavailable in privacy-restricted browser contexts.
+    }
+  }, [pathname]);
+  return null;
+}
+

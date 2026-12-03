@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -11,59 +10,58 @@ import {
   PenTool,
   Sparkles,
 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ContactForm } from "@/components/contact-form";
 import { Portrait, ProjectVisual } from "@/components/project-visual";
-import { projectCategories, projects } from "@/lib/portfolio-data";
+import { projectToCard, usePortfolioContent } from "@/lib/use-portfolio-content";
+import { localizeProject, translateContent, useSitePreferences } from "@/lib/site-preferences";
 
 export function Hero() {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
+  const profile = data?.profile;
   return (
-    <section id="accueil" className="hero page-width" aria-labelledby="hero-title">
+    <section className="hero page-width" aria-labelledby="hero-title">
       <div className="hero-grid">
         <div>
-          <span className="eyebrow">Création, communication & numérique</span>
+          <span className="eyebrow">{t("Création, communication & numérique")}</span>
           <h1 id="hero-title">
-            Salimata
+            {profile?.display_name?.split(" ")[0] ?? ""}
             <br />
-            Gueye<span className="text-secondary">.</span>
+            {profile?.display_name?.split(" ").slice(1).join(" ") ?? ""}<span className="text-secondary">.</span>
           </h1>
-          <p className="hero-role">Référente Digitale</p>
-          <p className="hero-copy">
-            Je donne forme aux idées et du sens aux expériences digitales. En formation, j’explore
-            le design, la communication et les usages du numérique.
-          </p>
+          <p className="hero-role">{translateContent(profile?.professional_title, language)}</p>
+          {profile?.tagline && <p className="hero-copy">{translateContent(profile.tagline, language)}</p>}
           <div className="hero-actions">
             <Button variant="portfolio" size="portfolio" asChild>
-              <a href="#projets">
-                Découvrir mes projets <ArrowUpRight />
-              </a>
+              <Link to="/projets">
+                {t("Découvrir mes projets")} <ArrowUpRight />
+              </Link>
             </Button>
             <Button variant="portfolio-secondary" size="portfolio" asChild>
-              <a href="#contact">
-                Me contacter <ArrowUpRight />
-              </a>
+              <Link to="/contact">
+                {t("Me contacter")} <ArrowUpRight />
+              </Link>
             </Button>
           </div>
         </div>
         <div className="portrait-composition">
-          <Portrait priority />
+          {profile && <Portrait priority src={profile.photo_signed_url ?? profile.photo_url ?? undefined} alt={translateContent(profile.photo_alt, language) || undefined} />}
           <div className="portrait-note">
             <Sparkles strokeWidth={1.3} />
             <div>
-              <strong>Un regard créatif.</strong>Une approche humaine du digital.
+              <strong>{t("Un regard créatif.")}</strong>{t("Une approche humaine du digital.")}
             </div>
           </div>
         </div>
       </div>
       <div className="hero-bottom">
         <div className="domain-list">
-          <span>Design graphique</span>
-          <span>Photographie</span>
-          <span>Community Management</span>
-          <span>UX/UI Design</span>
+          {(data?.skills ?? []).map((skill) => <span key={skill.id}>{skill.name}</span>)}
         </div>
         <a className="scroll-cue" href="#a-propos">
-          <span>Un peu plus sur moi</span>
+          <span>{t("Un peu plus sur moi")}</span>
           <ArrowDown size={18} />
         </a>
       </div>
@@ -72,44 +70,28 @@ export function Hero() {
 }
 
 export function AboutSection({ standalone = false }: { standalone?: boolean }) {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
+  const profile = data?.profile;
   const Heading = standalone ? "h1" : "h2";
   return (
     <section id="a-propos" className="section-band section-peach" aria-labelledby="about-title">
       <div className="page-width about-grid">
         <div>
-          <span className="eyebrow">À propos</span>
+          <span className="eyebrow">{t("À propos")}</span>
           <Heading id="about-title" className="about-title">
-            Curieuse par nature.
+            {t("Curieuse par nature.")}
             <br />
-            Créative par conviction.
+            {t("Créative par conviction.")}
           </Heading>
         </div>
         <div className="about-copy">
-          <p>
-            Je suis Salimata Gueye, Référente Digitale en formation. Je m’intéresse aux métiers du
-            numérique et à la création digitale, là où les idées prennent forme et les échanges
-            prennent tout leur sens.
-          </p>
-          <p>
-            La communication, le design et l’expérience utilisateur nourrissent ma curiosité.
-            J’apprends à créer des univers visuels et à imaginer des expériences utiles, avec une
-            attention particulière aux personnes auxquelles elles s’adressent.
-          </p>
-          <div className="about-facts">
-            <div className="about-fact">
-              <span>Mon parcours</span>
-              <strong>Référente Digitale en formation</strong>
-            </div>
-            <div className="about-fact">
-              <span>Ce qui m’anime</span>
-              <strong>Créer, apprendre et communiquer</strong>
-            </div>
-          </div>
+          {profile?.about_text && <p>{translateContent(profile.about_text, language)}</p>}
           {!standalone && (
             <Button asChild variant="link" className="mt-6 px-0">
-              <a href="#parcours">
-                Découvrir mon parcours <ArrowRight />
-              </a>
+              <Link to="/a-propos">
+                {t("Faire connaissance")} <ArrowRight />
+              </Link>
             </Button>
           )}
         </div>
@@ -117,18 +99,16 @@ export function AboutSection({ standalone = false }: { standalone?: boolean }) {
       {standalone && (
         <div className="page-width mt-12 grid gap-8 md:grid-cols-2">
           <div className="max-w-xs">
-            <Portrait />
+            {profile && <Portrait src={profile.photo_signed_url ?? profile.photo_url ?? undefined} alt={translateContent(profile.photo_alt, language) || undefined} />}
           </div>
           <div className="self-center">
-            <h2 className="font-display text-2xl font-medium">Le numérique, à hauteur humaine.</h2>
+            <h2 className="font-display text-2xl font-medium">{t("Le numérique, à hauteur humaine.")}</h2>
             <p className="section-intro">
-              Je souhaite relier la création visuelle et la communication à une meilleure
-              compréhension des usages. Ce portfolio rassemble mes domaines d’apprentissage et les
-              projets que je souhaite partager.
+                {t("Je souhaite relier la création visuelle et la communication à une meilleure compréhension des usages. Ce portfolio rassemble mes domaines d’apprentissage et les projets que je souhaite partager.")}
             </p>
             <Button asChild variant="portfolio" size="portfolio" className="mt-6">
               <Link to="/parcours">
-                Découvrir mon parcours <ArrowUpRight />
+                {t("Découvrir mon parcours")} <ArrowUpRight />
               </Link>
             </Button>
           </div>
@@ -138,63 +118,39 @@ export function AboutSection({ standalone = false }: { standalone?: boolean }) {
   );
 }
 
-const skills = [
-  {
-    name: "Design graphique",
-    icon: PenTool,
-    description:
-      "Explorer les couleurs, les typographies et la composition pour donner une identité aux idées.",
-  },
-  {
-    name: "Photographie",
-    icon: Camera,
-    description:
-      "Travailler le regard, la lumière et le cadrage pour raconter une histoire par l’image.",
-  },
-  {
-    name: "Community Management",
-    icon: MessageSquare,
-    description: "Comprendre les communautés et imaginer des contenus qui invitent à l’échange.",
-  },
-  {
-    name: "UX/UI Design",
-    icon: Frame,
-    description:
-      "Comprendre les besoins et concevoir des interfaces claires, utiles et accessibles.",
-  },
-];
-
 export function SkillsSection({ standalone = false }: { standalone?: boolean }) {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
   const Heading = standalone ? "h1" : "h2";
   return (
     <section id="competences" className="section-band">
       <div className="page-width">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">Mes domaines</span>
+            <span className="eyebrow">{t("Mes domaines")}</span>
             <Heading className="font-display text-4xl font-medium mt-4">
-              Une créativité, plusieurs expressions.
+              {t("Une créativité, plusieurs expressions.")}
             </Heading>
             {standalone && (
               <p className="section-intro">
-                Quatre domaines que j’explore au fil de ma formation. Mes apprentissages se
-                construisent progressivement, par la pratique et les projets.
+                {t("Quatre domaines que j’explore au fil de ma formation. Mes apprentissages se construisent progressivement, par la pratique et les projets.")}
               </p>
             )}
           </div>
         </div>
         <div className="skill-grid">
-          {skills.map(({ name, icon: Icon, description }) => (
-            <article className="skill-item" key={name}>
+          {(data?.skills ?? []).map((skill) => {
+            const Icon = skill.icon_name === "Camera" ? Camera : skill.icon_name === "MessageSquare" ? MessageSquare : skill.icon_name === "Frame" ? Frame : PenTool;
+            return <article className="skill-item" key={skill.id}>
               <div className="skill-icon">
                 <Icon />
               </div>
-              <h3>{name}</h3>
-              <p>{description}</p>
-              <span className="skill-status">En cours d’apprentissage</span>
-              {standalone && <p>Outils et exemples de travaux à compléter.</p>}
-            </article>
-          ))}
+              <h3>{translateContent(skill.name, language)}</h3>
+              {skill.description && <p>{translateContent(skill.description, language)}</p>}
+              {skill.level_description && <span className="skill-status">{translateContent(skill.level_description, language)}</span>}
+              {skill.tools.length > 0 && <p>{skill.tools.map((tool) => translateContent(tool, language)).join(" · ")}</p>}
+            </article>;
+          })}
         </div>
       </div>
     </section>
@@ -202,161 +158,187 @@ export function SkillsSection({ standalone = false }: { standalone?: boolean }) 
 }
 
 export function ProjectsSection({ standalone = false }: { standalone?: boolean }) {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
+  const sourceProjects = (data?.projects ?? []).map(projectToCard);
+  const categories = [
+    "Identité visuelle & direction artistique",
+    "UX/UI Design",
+    "Audiovisuelle",
+    "Community Management",
+  ];
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const visibleProjects = (selectedCategory
+    ? sourceProjects.filter((project) => project.category === selectedCategory)
+    : sourceProjects).map((project) => localizeProject(project, language));
   const Heading = standalone ? "h1" : "h2";
-  const projectFilters = ["Tous les projets", ...projectCategories] as const;
-  const [selectedCategory, setSelectedCategory] =
-    useState<(typeof projectFilters)[number]>("Tous les projets");
-  const visibleProjects =
-    selectedCategory === "Tous les projets"
-      ? projects
-      : projects.filter((project) => project.category === selectedCategory);
-
   return (
     <section id="projets" className="section-band section-peach">
       <div className="page-width">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">Projets & réalisations</span>
+            <span className="eyebrow">{t("Projets & réalisations")}</span>
             <Heading className="font-display text-4xl font-medium mt-4">
-              Des idées qui prennent forme.
+              {t("Des idées qui prennent forme.")}
             </Heading>
             <p className="section-intro">
-              Des univers créatifs à découvrir à travers mes réalisations.
+              {t("Une sélection de projets, une même envie de créer avec du sens.")}
             </p>
           </div>
+          {!standalone && (
+            <Button asChild variant="link" className="px-0">
+              <Link to="/projets">
+                {t("Tous mes projets")} <ArrowUpRight />
+              </Link>
+            </Button>
+          )}
         </div>
-        <div
-          className="project-filters"
-          role="group"
-          aria-label="Filtrer les projets par catégorie"
-        >
-          {projectFilters.map((category) => (
+        {standalone && (
+          <div className="project-filters" role="group" aria-label={t("Filtrer les projets par catégorie")}>
             <button
-              key={category}
               type="button"
-              className={`project-filter${selectedCategory === category ? " is-active" : ""}`}
-              aria-pressed={selectedCategory === category}
-              onClick={() => setSelectedCategory(category)}
+              className="project-filter"
+              aria-pressed={selectedCategory === null}
+              onClick={() => setSelectedCategory(null)}
             >
-              {category}
+              {t("Tous les projets")}
             </button>
-          ))}
-        </div>
+            {categories.map((category) => (
+              <button
+                type="button"
+                className="project-filter"
+                key={category}
+                aria-pressed={selectedCategory === category}
+                onClick={() => setSelectedCategory(category)}
+              >
+                {t(category)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="projects-grid">
-          {visibleProjects.map((project, index) => (
+          {visibleProjects.map((project) => (
             <article className="project-card" key={project.slug}>
-              <div className="project-artwork">
-                <ProjectVisual project={project} />
-                <span className="project-index">{String(index + 1).padStart(2, "0")}</span>
-              </div>
+              <Link
+                to="/projets/$slug"
+                params={{ slug: project.slug }}
+                aria-label={`${t("Découvrir")} ${project.title}`}
+              >
+                <ProjectVisual kind={project.slug} title={project.title} media={project.media} />
+              </Link>
               <div className="project-meta">
                 <div>
                   <span className="project-category">{project.category}</span>
-                  <h3>{project.title}</h3>
+                  <h3>
+                    <Link to="/projets/$slug" params={{ slug: project.slug }}>
+                      {project.title}
+                    </Link>
+                  </h3>
                 </div>
-                <span className="project-arrow" aria-hidden="true">
-                  <ArrowUpRight />
-                </span>
+                <Button asChild variant="outline" size="icon">
+                  <Link
+                    to="/projets/$slug"
+                    params={{ slug: project.slug }}
+                    aria-label={`${t("Voir le projet")} ${project.title}`}
+                  >
+                    <ArrowUpRight />
+                  </Link>
+                </Button>
               </div>
               <p className="project-description">{project.description}</p>
-              {project.category !== projectCategories[1] ? (
-                <Link
-                  className="project-detail-link"
-                  to="/projets/$slug"
-                  params={{ slug: project.slug }}
-                >
-                  Voir le projet <ArrowRight />
+              <Button variant="link" asChild className="project-detail-link px-0">
+                <Link to="/projets/$slug" params={{ slug: project.slug }}>
+                  {t("Découvrir le projet")} <ArrowRight />
                 </Link>
-              ) : (
-                <a className="project-detail-link" href="#contact">
-                  Échanger à propos du projet <ArrowRight />
-                </a>
-              )}
+              </Button>
             </article>
           ))}
-          {visibleProjects.length === 0 && (
-            <p className="project-empty" role="status">
-              Aucun projet n’est encore présenté dans cette catégorie.
-            </p>
-          )}
         </div>
+        {visibleProjects.length === 0 && (
+          <p className="projects-empty-state" role="status">
+            {t("Aucun projet publié dans cette catégorie pour le moment.")}
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
 export function JourneySection({ standalone = false }: { standalone?: boolean }) {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
   const Heading = standalone ? "h1" : "h2";
   return (
     <section id="parcours" className="section-band">
       <div className="page-width">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">Formations & parcours</span>
+            <span className="eyebrow">{t("Formations & parcours")}</span>
             <Heading className="font-display text-4xl font-medium mt-4">
-              Apprendre, explorer, avancer.
+              {t("Apprendre, explorer, avancer.")}
             </Heading>
             <p className="section-intro">
-              Mon parcours se construit autour du numérique et de la création.
+              {t("Mon parcours se construit autour du numérique et de la création.")}
             </p>
           </div>
         </div>
         <div className="timeline">
-          <article className="timeline-item">
-            <div className="timeline-date">En cours</div>
-            <div>
-              <h3>Formation de Référente Digitale</h3>
-              <small>Établissement et période à compléter</small>
-              <p>
-                Je développe mes connaissances en design graphique, photographie, Community
-                Management et UX/UI Design.
-              </p>
+          {(data?.education ?? []).map((item) => <article className="timeline-item" key={item.id}>
+            <div className="timeline-date">{item.is_current ? t("En cours") : [item.start_date, item.end_date].filter(Boolean).join(" – ")}</div>
+            <div><h3>{translateContent(item.title, language)}</h3>
+              {(item.organization || item.location) && <small>{[item.organization, item.location].map((value) => translateContent(value, language)).filter(Boolean).join(" · ")}</small>}
+              {!item.organization && !item.location && <small>{t("Établissement et période à compléter")}</small>}
+              {item.description && <p>{translateContent(item.description, language)}</p>}
             </div>
-          </article>
+          </article>)}
           {standalone && (
             <article className="timeline-item">
-              <div className="timeline-date">À compléter</div>
+              <div className="timeline-date">{t("À compléter")}</div>
               <div>
-                <h3>La suite de mon parcours</h3>
+                <h3>{t("La suite de mon parcours")}</h3>
                 <p>
-                  Les formations et expériences complémentaires seront présentées avec leurs
-                  établissements, leurs dates et leurs descriptions après validation.
+                  {t("Les formations et expériences complémentaires seront présentées avec leurs établissements, leurs dates et leurs descriptions après validation.")}
                 </p>
               </div>
             </article>
           )}
         </div>
+        {!standalone && (
+          <Button variant="link" asChild className="mt-4 px-0">
+            <Link to="/parcours">
+              {t("Voir mon parcours")} <ArrowRight />
+            </Link>
+          </Button>
+        )}
       </div>
     </section>
   );
 }
 
 export function ContactSection({ standalone = false }: { standalone?: boolean }) {
+  const { data } = usePortfolioContent();
+  const { language, t } = useSitePreferences();
   const Heading = standalone ? "h1" : "h2";
   return (
     <section id="contact" className="section-band section-peach">
       <div className="page-width contact-grid">
         <div>
-          <span className="eyebrow">Contact</span>
+          <span className="eyebrow">{t("Contact")}</span>
           <Heading className="font-display text-[40px] leading-snug font-medium mt-5">
-            Et si nous faisions
-            <br />
-            connaissance ?
+            {t("Et si nous faisions connaissance ?")}
           </Heading>
-          <p className="contact-copy">
-            Un projet, une opportunité ou simplement l’envie d’échanger ? Je serai ravie de
-            découvrir votre message.
-          </p>
+          {data?.contact?.contact_intro && <p className="contact-copy">{translateContent(data.contact.contact_intro, language)}</p>}
           <div className="contact-note">
             <Info />
             <span>
-              Mes coordonnées et mes réseaux seront ajoutés une fois validés. Ce formulaire n’envoie
-              pas encore de message.
+              {data?.contact?.public_email ? <a href={`mailto:${data.contact.public_email}`}>{data.contact.public_email}</a> : t("Mes coordonnées et mes réseaux seront ajoutés une fois validés.")} {t("Ce formulaire n’envoie pas encore de message.")}
             </span>
           </div>
+          {(data?.socials ?? []).length > 0 && <ul className="contact-socials">{data?.socials.map((social) => <li key={social.id}><a href={social.url} target="_blank" rel="noreferrer">{translateContent(social.label ?? social.platform, language)}</a></li>)}</ul>}
         </div>
         <ContactForm />
       </div>
     </section>
   );
 }
+

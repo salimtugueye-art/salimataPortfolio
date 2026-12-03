@@ -1,11 +1,13 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ProjectDetail } from "@/components/project-detail";
-import { projects, pageHead } from "@/lib/portfolio-data";
+import { pageHead } from "@/lib/portfolio-data";
+import { fetchPortfolioContent, projectToCard } from "@/lib/use-portfolio-content";
 export const Route = createFileRoute("/projets/$slug")({
-  loader: ({ params }) => {
-    const project = projects.find((item) => item.slug === params.slug);
+  loader: async ({ params }) => {
+    const content = await fetchPortfolioContent();
+    const project = content.projects.find((item) => item.slug === params.slug);
     if (!project) throw notFound();
-    return project;
+    return projectToCard(project);
   },
   head: ({ loaderData }) =>
     loaderData
@@ -29,3 +31,4 @@ function ProjectPage() {
   const project = Route.useLoaderData();
   return <ProjectDetail project={project} />;
 }
+

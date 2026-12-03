@@ -1,75 +1,83 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { navigation } from "@/lib/portfolio-data";
 import { PersonalLogo } from "@/components/project-visual";
+import { usePortfolioContent } from "@/lib/use-portfolio-content";
+import { localizeProject, translateContent, useSitePreferences } from "@/lib/site-preferences";
 
 export function SiteHeader() {
+  const { data } = usePortfolioContent();
+  const profile = data?.profile;
+  const { language, setLanguage, theme, toggleTheme, t } = useSitePreferences();
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const [activeSection, setActiveSection] = useState("accueil");
-
   useEffect(() => {
-    const sections = navigation
-      .map(({ id }) => document.getElementById(id))
-      .filter((section): section is HTMLElement => section !== null);
-    if (!sections.length) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visibleSections = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top);
-        const current = visibleSections[0]?.target.id;
-        if (current) setActiveSection(current);
-      },
-      { rootMargin: "-18% 0px -68% 0px" },
-    );
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, [pathname]);
-
-  const anchorHref = (id: string) => (pathname === "/" ? `#${id}` : `/#${id}`);
+    const projectSlug = pathname.startsWith("/projets/") ? pathname.slice("/projets/".length) : "";
+    const project = data?.projects.find((item) => item.slug === projectSlug);
+    const frenchTitle = project?.title ?? ({
+      "/": "Portfolio",
+      "/a-propos": "À propos",
+      "/competences": "Compétences",
+      "/projets": "Projets & réalisations",
+      "/parcours": "Formations & parcours",
+      "/contact": "Contact",
+    }[pathname] ?? "Portfolio");
+    const title = language === "en" && project
+      ? localizeProject(project, language).title
+      : t(frenchTitle);
+    const role = translateContent(profile?.professional_title, language);
+    document.title = `${title} — Salimata Gueye${role ? `, ${role}` : ""}`;
+  }, [data?.projects, language, pathname, profile?.professional_title, t]);
   return (
     <>
       <a className="skip-link" href="#contenu">
-        Aller au contenu
+        {t("Aller au contenu")}
       </a>
       <header className="site-header">
         <div className="page-width header-inner">
           <Link
             to="/"
             className="wordmark"
-            aria-label="Salimata Gueye — Accueil"
+            aria-label={`${profile?.display_name ?? "Portfolio"} — ${t("Accueil")}`}
             onClick={() => setOpen(false)}
           >
-            <PersonalLogo />
-            <small>Référente Digitale</small>
+            <PersonalLogo dark={theme === "dark"} />
+            {profile?.professional_title && <small>{translateContent(profile.professional_title, language)}</small>}
           </Link>
-          <nav className="desktop-nav" aria-label="Navigation principale">
-            {navigation.slice(0, -1).map((item) => (
-              <a
-                key={item.id}
-                href={anchorHref(item.id)}
-                className="nav-link"
-                aria-current={activeSection === item.id ? "location" : undefined}
-                onClick={() => setOpen(false)}
-              >
-                {item.label}
-              </a>
-            ))}
+          <nav className="desktop-nav" aria-label={t("Navigation principale")}>
+            {navigation
+              .filter((item) => item.to !== "/contact")
+              .map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="nav-link"
+                  activeOptions={{ exact: item.to === "/" }}
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
             <Button variant="portfolio" asChild>
-              <a href={anchorHref("contact")}>
-                Échangeons <ArrowUpRight />
-              </a>
+              <Link to="/contact">
+                {t("Échangeons")} <ArrowUpRight />
+              </Link>
             </Button>
           </nav>
+          <div className="header-tools">
+            <Button variant="ghost" size="icon" aria-label={t(theme === "dark" ? "Activer le mode clair" : "Activer le mode sombre")} title={t(theme === "dark" ? "Activer le mode clair" : "Activer le mode sombre")} onClick={toggleTheme}>
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </Button>
+            <Button variant="ghost" size="sm" aria-label={t(language === "fr" ? "Changer la langue en anglais" : "Changer la langue en français")} onClick={() => setLanguage(language === "fr" ? "en" : "fr")}>
+              {language === "fr" ? "EN" : "FR"}
+            </Button>
+          </div>
           <Button
             className="mobile-toggle"
             variant="ghost"
             size="icon"
-            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-label={t(open ? "Fermer le menu" : "Ouvrir le menu")}
             aria-expanded={open}
             aria-controls="menu-mobile"
             onClick={() => setOpen(!open)}
@@ -78,17 +86,18 @@ export function SiteHeader() {
           </Button>
         </div>
         {open && (
-          <nav id="menu-mobile" className="mobile-nav" aria-label="Navigation mobile">
+          <nav id="menu-mobile" className="mobile-nav" aria-label={t("Navigation mobile")}>
             {navigation.map((item) => (
-              <a
-                key={item.id}
-                href={anchorHref(item.id)}
+              <Link
+                key={item.to}
+                to={item.to}
                 className="nav-link"
-                aria-current={activeSection === item.id ? "location" : undefined}
+                aria-current={pathname === item.to ? "page" : undefined}
+                activeOptions={{ exact: item.to === "/" }}
                 onClick={() => setOpen(false)}
               >
-                {item.label}
-              </a>
+                {t(item.label)}
+              </Link>
             ))}
           </nav>
         )}
@@ -98,26 +107,30 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { data } = usePortfolioContent();
+  const profile = data?.profile;
+  const { language, theme, t } = useSitePreferences();
   return (
     <footer className="site-footer">
       <div className="page-width">
         <div className="footer-main">
-          <Link to="/" className="wordmark" aria-label="Salimata Gueye — Accueil">
-            <PersonalLogo src="/image/salimtou.png" />
-            <small>Référente Digitale · Création & communication</small>
+          <Link to="/" className="wordmark" aria-label={`${profile?.display_name ?? "Portfolio"} — ${t("Accueil")}`}>
+            <PersonalLogo dark={theme === "dark"} />
+            {profile?.professional_title && <small>{translateContent(profile.professional_title, language)}</small>}
           </Link>
-          <nav className="footer-nav" aria-label="Navigation de pied de page">
-            <a href="/#a-propos">À propos</a>
-            <a href="/#projets">Mes projets</a>
-            <a href="/#parcours">Formations</a>
-            <a href="/#contact">Contact</a>
+          <nav className="footer-nav" aria-label={t("Navigation de pied de page")}>
+            <Link to="/a-propos">{t("À propos")}</Link>
+            <Link to="/projets">{t("Mes projets")}</Link>
+            <Link to="/parcours">{t("Mon parcours")}</Link>
+            <Link to="/contact">{t("Contact")}</Link>
           </nav>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 Salimata Gueye. Tous droits réservés.</span>
-          <span>Portfolio professionnel</span>
+          <span>© 2026 {profile?.display_name ?? "Portfolio"}. {t("Tous droits réservés.")}</span>
+          <span>{t("Portfolio professionnel")}</span>
         </div>
       </div>
     </footer>
   );
 }
+

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/projets/")({
   head: () =>
     pageHead(
       "Projets & réalisations",
-      "Découvrez les projets d’identité visuelle, les affiches et le portrait photographique de Salimata Gueye.",
+      "Découvrez HUMEUR CAFÉ, projet d’identité visuelle, et Trouve ton activité, projet UX/UI, dans le portfolio de Salimata Gueye.",
     ),
   component: ProjectsPage,
 });
@@ -16,3 +16,4 @@ function ProjectsPage() {
     </div>
   );
 }
+
