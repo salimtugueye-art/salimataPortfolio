@@ -286,6 +286,78 @@ function AdminPage() {
     setBusy(false);
   }
 
+  async function replaceProjectCover(project: Row, file?: File) {
+    if (!file || typeof project.id !== "string") return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setNotice(t("Choisis une image JPG, PNG ou WebP."));
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      setNotice(t("L’image doit faire 30 Mo maximum."));
+      return;
+    }
+
+    setBusy(true);
+    setNotice("");
+    const { data: currentCover, error: lookupError } = await supabase
+      .from("project_media")
+      .select("id, storage_path, alt_text, caption, is_published, sort_order")
+      .eq("project_id", String(project.id))
+      .eq("media_type", "image")
+      .eq("is_cover", true)
+      .order("sort_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (lookupError) {
+      setNotice(t("L’image actuelle n’a pas pu être vérifiée. Réessaie."));
+      setBusy(false);
+      return;
+    }
+
+    const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9.-]+/g, "-").toLowerCase();
+    const uploadedPath = `${String(project.id)}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("portfolio-project-media").upload(uploadedPath, file, {
+      contentType: file.type,
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) {
+      setNotice(t("L’image n’a pas pu être envoyée. Vérifie le format et réessaie."));
+      setBusy(false);
+      return;
+    }
+
+    let saveError: { message: string } | null;
+    if (currentCover) {
+      const result = await supabase.from("project_media").update({
+        bucket_id: "portfolio-project-media", storage_path: uploadedPath, media_type: "image",
+      }).eq("id", currentCover.id);
+      saveError = result.error;
+    } else {
+      const projectTitle = typeof project["title"] === "string" ? project["title"] : t("projet");
+      const result = await supabase.from("project_media").insert({
+        project_id: project.id, bucket_id: "portfolio-project-media", storage_path: uploadedPath,
+        media_type: "image", is_cover: true, is_published: project["is_published"] === true,
+        alt_text: `${t("Visuel du projet")} ${projectTitle}`,
+        caption: null, sort_order: 0,
+      });
+      saveError = result.error;
+    }
+    if (saveError) {
+      await supabase.storage.from("portfolio-project-media").remove([uploadedPath]);
+      setNotice(t("L’image n’a pas pu être associée au projet. Réessaie."));
+      setBusy(false);
+      return;
+    }
+
+    const oldPath = currentCover?.storage_path;
+    const { error: cleanupError } = oldPath
+      ? await supabase.storage.from("portfolio-project-media").remove([oldPath])
+      : { error: null };
+    setNotice(t(cleanupError ? "Image remplacée. L’ancien fichier n’a pas pu être nettoyé." : "Image du projet mise à jour."));
+    setBusy(false);
+  }
+
   async function deleteRow(row: Row) {
     const label = titleFor(row, section);
     if (!window.confirm(`Supprimer « ${label} » ? Cette action ne peut pas être annulée.`)) return;
@@ -336,7 +408,9 @@ function AdminPage() {
           {notice && <p className="admin-notice" role="status">{notice}</p>}
           {editing && <RecordEditor section={section} row={editing} categories={categories} projects={projects} busy={busy} onCancel={() => setEditing(null)} onSave={saveRow} />}
           {loadingRows ? <p className="admin-loading" role="status"><LoaderCircle className="admin-spin" size={18} aria-hidden="true" /> {t("Chargement…")}</p> : rows.length === 0 ? <div className="admin-empty"><p>{t("Aucun élément enregistré dans cette rubrique.")}</p>{activeTable === "project_media" && <p>{t("Ajoute d’abord un projet, puis tu pourras lui associer une image ou une vidéo.")}</p>}</div> : <div className="admin-record-list">
-            {rows.map((row) => <article className="admin-record" key={String(row.id ?? row.user_id)}><div className="admin-record-main"><h3>{titleFor(row, section)}</h3><p>{section.table === "project_media" ? t(String(row.media_type ?? "Média")) : typeof row.slug === "string" ? row.slug : typeof row.organization === "string" ? row.organization : ""}</p></div><span className={row.is_published ? "admin-status published" : "admin-status"}>{t(row.is_published ? "Publié" : "Brouillon")}</span><div className="admin-record-actions"><Button variant="outline" size="sm" onClick={() => setEditing(row)} aria-label={`${t("Modifier")} ${titleFor(row, section)}`}><Pencil size={15} aria-hidden="true" /><span>{t("Modifier")}</span></Button><Button variant="outline" size="sm" onClick={() => void deleteRow(row)} disabled={busy} aria-label={`${t("Supprimer")} ${titleFor(row, section)}`}><Trash2 size={15} aria-hidden="true" /><span>{t("Supprimer")}</span></Button></div></article>)}
+            {rows.map((row) => <article className="admin-record" key={String(row.id ?? row.user_id)}><div className="admin-record-main"><h3>{titleFor(row, section)}</h3><p>{section.table === "project_media" ? t(String(row.media_type ?? "Média")) : typeof row.slug === "string" ? row.slug : typeof row.organization === "string" ? row.organization : ""}</p></div><span className={row.is_published ? "admin-status published" : "admin-status"}>{t(row.is_published ? "Publié" : "Brouillon")}</span><div className="admin-record-actions">
+              {section.table === "projects" && <><input id={`project-cover-${row.id}`} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${t("Choisir une image pour")} ${titleFor(row, section)}`} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void replaceProjectCover(row, file); }} /><Button variant="outline" size="sm" disabled={busy} onClick={() => document.getElementById(`project-cover-${row.id}`)?.click()} aria-label={`${t("Remplacer l’image de couverture de")} ${titleFor(row, section)}`}><ImagePlus size={15} aria-hidden="true" /><span>{t("Changer l’image")}</span></Button></>}
+              <Button variant="outline" size="sm" onClick={() => setEditing(row)} aria-label={`${t("Modifier")} ${titleFor(row, section)}`}><Pencil size={15} aria-hidden="true" /><span>{t("Modifier")}</span></Button><Button variant="outline" size="sm" onClick={() => void deleteRow(row)} disabled={busy} aria-label={`${t("Supprimer")} ${titleFor(row, section)}`}><Trash2 size={15} aria-hidden="true" /><span>{t("Supprimer")}</span></Button></div></article>)}
           </div>}
           <p className="admin-security-note">{t("Les droits sont contrôlés par Supabase à chaque opération. L’interface ne donne aucun droit supplémentaire à ton compte.")}</p>
         </section>
