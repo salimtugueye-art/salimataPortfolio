@@ -1243,7 +1243,9 @@ textarea.form-control {
 }
 .admin-topbar, .admin-section-heading, .admin-editor-heading { justify-content: space-between; gap: 20px; }
 .admin-title-group, .admin-topbar-actions, .admin-preference-controls { display: flex; align-items: center; gap: 12px; }
-.admin-title-group { gap: 22px; }
+.admin-topbar { align-items: flex-start; }
+.admin-title-group { display: grid; align-items: start; gap: 16px; }
+.admin-title-copy { display: grid; justify-items: start; gap: 2px; }
 .admin-topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 .admin-login-toolbar { position: absolute; top: 18px; left: clamp(16px, 5vw, 72px); right: clamp(16px, 5vw, 72px); display: flex; align-items: center; justify-content: space-between; }
 .admin-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; max-width: 1280px; margin: 26px auto 0; padding: 18px 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--foreground); }
@@ -1251,7 +1253,7 @@ textarea.form-control {
 .admin-stats span { color: var(--muted-foreground); font-size: 13px; }
 .admin-stats strong { color: var(--primary); font: 600 26px Poppins, sans-serif; }
 .admin-stats p { margin: 0; color: var(--muted-foreground); font-size: 13px; }
-.admin-topbar h1, .admin-login-card h1 { margin: 8px 0; font-family: Poppins, sans-serif; font-size: clamp(28px, 4vw, 42px); color: var(--primary); }
+.admin-topbar h1, .admin-login-card h1 { margin: 4px 0 8px; font-family: Poppins, sans-serif; font-size: clamp(28px, 4vw, 42px); color: var(--primary); }
 .admin-topbar p, .admin-section-heading p, .admin-login-card > p { margin: 0; color: var(--muted-foreground); }
 .admin-eyebrow { gap: 8px; color: var(--primary); font-size: 14px; font-weight: 600; }
 .admin-layout { display: grid; grid-template-columns: minmax(190px, 250px) minmax(0, 1fr); gap: 24px; margin: 36px auto 0; max-width: 1280px; align-items: start; }
@@ -1303,8 +1305,7 @@ textarea.form-control {
 @keyframes admin-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .admin-spin { animation: none; } }
 @media (max-width: 760px) {
-  .admin-topbar { align-items: flex-start; }
-  .admin-title-group { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .admin-title-group { gap: 14px; }
   .admin-topbar-actions { justify-content: flex-start; }
   .admin-layout { grid-template-columns: 1fr; }
   .admin-nav { position: static; display: flex; overflow-x: auto; }

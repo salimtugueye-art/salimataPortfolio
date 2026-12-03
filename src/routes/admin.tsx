@@ -393,7 +393,7 @@ function AdminPage() {
   return (
     <main className="admin-page">
       <div className="admin-topbar">
-        <div className="admin-title-group"><PersonalLogo dark={theme === "dark"} /><div><span className="admin-eyebrow"><ShieldCheck size={16} aria-hidden="true" /> {t("Espace sécurisé")}</span><h1>{t("Administration")}</h1><p>{t("Gère les informations déjà fournies pour ton portfolio.")}</p></div></div>
+        <div className="admin-title-group"><PersonalLogo dark={theme === "dark"} /><div className="admin-title-copy"><span className="admin-eyebrow"><ShieldCheck size={16} aria-hidden="true" /> {t("Espace sécurisé")}</span><h1>{t("Administration")}</h1><p>{t("Gère les informations déjà fournies pour ton portfolio.")}</p></div></div>
         <div className="admin-topbar-actions"><AdminPreferenceControls /><Button variant="outline" onClick={signOut} disabled={busy}><LogOut size={16} aria-hidden="true" /> {t("Déconnexion")}</Button></div>
       </div>
       <section className="admin-stats" aria-label={t("Statistiques des visites")}><div><span>{t("Total des visites")}</span><strong>{statsUnavailable ? "—" : totalVisits?.toLocaleString() ?? "…"}</strong></div>{statsUnavailable && <p>{t("Les visites du site s’afficheront ici après la mise à jour Supabase.")}</p>}</section>
