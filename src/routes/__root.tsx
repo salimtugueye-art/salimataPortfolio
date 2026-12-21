@@ -16,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader, SiteFooter } from "@/components/portfolio-shell";
 import { Button } from "@/components/ui/button";
 import { SitePreferencesProvider, useSitePreferences } from "@/lib/site-preferences";
+import { DEFAULT_SITE_SETTINGS, fetchSiteSettings, normalizeSiteSettings } from "@/lib/site-settings";
 import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
@@ -69,26 +70,30 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
+  loader: async () => {
+    try {
+      const { settings } = await fetchSiteSettings();
+      return normalizeSiteSettings(settings);
+    } catch {
+      return DEFAULT_SITE_SETTINGS;
+    }
+  },
+  head: ({ loaderData }) => ({
+    // Site title, description, and social preview are managed from the admin settings.
+    // Content routes can still override these defaults with page-specific metadata.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Salimata Gueye — Référente Digitale" },
+      { title: loaderData.site_title },
       {
         name: "description",
-        content:
-          "Le portfolio professionnel de Salimata Gueye, entre création, communication et numérique.",
+        content: loaderData.site_description,
       },
-      { name: "author", content: "Salimata Gueye" },
-      { property: "og:title", content: "Salimata Gueye — Référente Digitale" },
-      {
-        property: "og:description",
-        content:
-          "Le portfolio professionnel de Salimata Gueye, entre création, communication et numérique.",
-      },
+      { name: "author", content: loaderData.site_title },
+      { property: "og:title", content: loaderData.site_title },
+      { property: "og:description", content: loaderData.site_description },
+      ...(loaderData.og_image_url ? [{ property: "og:image", content: loaderData.og_image_url }] : []),
+      ...(loaderData.og_image_url ? [{ name: "twitter:image", content: loaderData.og_image_url }] : []),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -128,11 +133,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const isAdminRoute = useRouterState({ select: (state) => state.location.pathname.startsWith("/admin") });
+  const siteSettings = Route.useLoaderData();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isAdminRoute = pathname.startsWith("/admin");
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SitePreferencesProvider>
+      <SitePreferencesProvider initialSiteSettings={siteSettings}>
         {isAdminRoute ? <Outlet /> : <>
           <PortfolioVisitTracker />
           <SiteHeader />

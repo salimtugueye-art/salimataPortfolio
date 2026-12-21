@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ProjectDetail } from "@/components/project-detail";
-import { pageHead } from "@/lib/portfolio-data";
+import { pageHeadFromMatches } from "@/lib/portfolio-data";
 import { fetchPortfolioContent, projectToCard } from "@/lib/use-portfolio-content";
 export const Route = createFileRoute("/projets/$slug")({
   loader: async ({ params }) => {
@@ -9,16 +9,18 @@ export const Route = createFileRoute("/projets/$slug")({
     if (!project) throw notFound();
     return projectToCard(project);
   },
-  head: ({ loaderData }) =>
+  head: ({ loaderData, matches }) =>
     loaderData
-      ? pageHead(loaderData.title, loaderData.description)
+      ? pageHeadFromMatches(matches, loaderData.title, loaderData.description)
       : {
-          ...pageHead(
+          ...pageHeadFromMatches(
+            matches,
             "Projet indisponible",
             "Ce projet n’est pas disponible dans le portfolio de Salimata Gueye.",
           ),
           meta: [
-            ...pageHead(
+            ...pageHeadFromMatches(
+              matches,
               "Projet indisponible",
               "Ce projet n’est pas disponible dans le portfolio de Salimata Gueye.",
             ).meta,

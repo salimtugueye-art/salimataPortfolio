@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ImagePlus,
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PersonalLogo } from "@/components/project-visual";
 import { useSitePreferences } from "@/lib/site-preferences";
+import { DEFAULT_SITE_SETTINGS, fetchSiteSettings, type SiteSettings } from "@/lib/site-settings";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -40,13 +41,21 @@ type TableName =
   | "skills"
   | "education_experience"
   | "contact_settings"
-  | "social_links";
+  | "social_links"
+  | "site_settings";
 type FieldKind = "text" | "email" | "url" | "textarea" | "number" | "checkbox" | "date" | "select" | "list";
 type Field = { name: string; label: string; kind?: FieldKind; options?: { value: string; label: string }[]; hint?: string };
 type Section = { table: TableName; label: string; singular: string; fields: Field[]; singleton?: boolean };
 type Row = Record<string, unknown> & { id?: string | number; user_id?: string; is_published?: boolean };
 
 const sections: Section[] = [
+  { table: "site_settings", label: "Paramètres du site", singular: "paramètres du site", singleton: true, fields: [
+    { name: "site_title", label: "Titre SEO du site" },
+    { name: "site_description", label: "Description SEO", kind: "textarea" },
+    { name: "og_image_url", label: "Image d’aperçu (URL)", kind: "url", hint: "Lien public vers une image de partage, au format JPG, PNG ou WebP." },
+    { name: "default_language", label: "Langue par défaut", kind: "select", options: [{ value: "fr", label: "Français" }, { value: "en", label: "Anglais" }] },
+    { name: "default_theme", label: "Thème par défaut", kind: "select", options: [{ value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }] },
+  ] },
   { table: "projects", label: "Projets", singular: "projet", fields: [
     { name: "category_id", label: "Catégorie", kind: "select" },
     { name: "title", label: "Titre" }, { name: "slug", label: "Adresse courte", hint: "Ex. mon-projet" },
@@ -109,14 +118,15 @@ function tableApi(table: TableName): TableApi {
 }
 
 function titleFor(row: Row, section: Section): string {
-  const keys = ["title", "name", "display_name", "platform", "alt_text", "professional_title"];
+  const keys = ["title", "site_title", "name", "display_name", "platform", "alt_text", "professional_title"];
   for (const key of keys) if (typeof row[key] === "string" && row[key]) return row[key] as string;
   if (typeof row.storage_path === "string") return row.storage_path.split("/").pop() ?? section.singular;
   return section.singular;
 }
 
 function AdminPage() {
-  const { t, theme } = useSitePreferences();
+  const { t, theme, setSiteSettings } = useSitePreferences();
+  const router = useRouter();
   const [authState, setAuthState] = useState<"checking" | "signed-out" | "not-admin" | "admin">("checking");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -174,13 +184,22 @@ function AdminPage() {
     if (authState !== "admin") return;
     let active = true;
     setLoadingRows(true);
+    const activeRowsRequest: Promise<{ data: unknown[] | null; error: ApiError | null }> = activeTable === "site_settings"
+      ? fetchSiteSettings().then(({ settings, error }) => ({
+          data: settings ? [settings] : [],
+          error: error ? { message: "Settings could not be loaded." } : null,
+        }))
+      : tableApi(activeTable).select("*").order("sort_order", { ascending: true });
     void Promise.all([
-      tableApi(activeTable).select("*").order("sort_order", { ascending: true }),
+      activeRowsRequest,
       tableApi("categories").select("*").order("sort_order", { ascending: true }),
       tableApi("projects").select("*").order("sort_order", { ascending: true }),
     ]).then(([result, categoryResult, projectResult]) => {
       if (!active) return;
-      if (result.error) setNotice(t("Le contenu n’a pas pu être chargé. Vérifie la connexion puis réessaie."));
+      if (result.error) {
+        setRows([]);
+        setNotice(t("Le contenu n’a pas pu être chargé. Vérifie la connexion puis réessaie."));
+      }
       else setRows((result.data ?? []) as Row[]);
       if (!categoryResult.error) setCategories((categoryResult.data ?? []) as Row[]);
       if (!projectResult.error) setProjects((projectResult.data ?? []) as Row[]);
@@ -263,7 +282,7 @@ function AdminPage() {
       else if (previousProfilePhoto) delete payload.photo_url;
       else payload.photo_url = null;
     }
-    if (activeTable === "profil" || activeTable === "contact_settings") payload = { id: 1, ...payload };
+    if (activeTable === "profil" || activeTable === "contact_settings" || activeTable === "site_settings") payload = { id: 1, ...payload };
     const result = editing?.id != null
       ? await tableApi(activeTable).update(payload).eq("id", editing.id).select().single()
       : await tableApi(activeTable).insert(payload).select().single();
@@ -273,12 +292,18 @@ function AdminPage() {
       setBusy(false);
       return;
     }
-    let savedNotice = t("Modifications enregistrées.");
+    let savedNotice = activeTable === "site_settings"
+      ? t("Paramètres globaux enregistrés. Les visiteurs pourront toujours choisir leur langue et leur thème.")
+      : t("Modifications enregistrées.");
     if (activeTable === "profil" && previousProfilePhoto && previousProfilePhoto !== payload.photo_storage_path) {
       const { error: cleanupError } = await supabase.storage.from("portfolio-project-media").remove([previousProfilePhoto]);
       if (cleanupError) savedNotice = t("La photo est remplacée, mais l’ancien fichier privé n’a pas pu être nettoyé.");
     }
     setEditing(null);
+    if (activeTable === "site_settings") {
+      setSiteSettings({ id: 1, ...payload } as SiteSettings);
+      void router.invalidate();
+    }
     setNotice(savedNotice);
     setRows((current) => editing?.id != null
       ? current.map((row) => row.id === editing.id ? result.data as Row : row)
@@ -405,12 +430,13 @@ function AdminPage() {
           <div className="admin-section-heading"><div><h2 id="admin-section-title">{t(section.label)}</h2><p>{t(section.singleton ? "Une seule fiche peut être enregistrée." : "Les contenus non publiés restent invisibles sur le site.")}</p></div>
             <div className="admin-actions"><Button variant="outline" onClick={() => setReloadKey((key) => key + 1)} disabled={loadingRows} aria-label={t("Actualiser")}><RefreshCw size={16} aria-hidden="true" /></Button>{!(section.singleton && rows.length > 0) && <Button onClick={() => setEditing({})} disabled={busy}><Plus size={16} aria-hidden="true" /> {t("Ajouter")}</Button>}</div>
           </div>
+          {activeTable === "site_settings" && <p className="admin-security-note">{t("Réglages généraux du portfolio.")} {t("Référencement et aperçu social")}</p>}
           {notice && <p className="admin-notice" role="status">{notice}</p>}
           {editing && <RecordEditor section={section} row={editing} categories={categories} projects={projects} busy={busy} onCancel={() => setEditing(null)} onSave={saveRow} />}
           {loadingRows ? <p className="admin-loading" role="status"><LoaderCircle className="admin-spin" size={18} aria-hidden="true" /> {t("Chargement…")}</p> : rows.length === 0 ? <div className="admin-empty"><p>{t("Aucun élément enregistré dans cette rubrique.")}</p>{activeTable === "project_media" && <p>{t("Ajoute d’abord un projet, puis tu pourras lui associer une image ou une vidéo.")}</p>}</div> : <div className="admin-record-list">
-            {rows.map((row) => <article className="admin-record" key={String(row.id ?? row.user_id)}><div className="admin-record-main"><h3>{titleFor(row, section)}</h3><p>{section.table === "project_media" ? t(String(row.media_type ?? "Média")) : typeof row.slug === "string" ? row.slug : typeof row.organization === "string" ? row.organization : ""}</p></div><span className={row.is_published ? "admin-status published" : "admin-status"}>{t(row.is_published ? "Publié" : "Brouillon")}</span><div className="admin-record-actions">
+            {rows.map((row) => <article className="admin-record" key={String(row.id ?? row.user_id)}><div className="admin-record-main"><h3>{titleFor(row, section)}</h3><p>{section.table === "project_media" ? t(String(row.media_type ?? "Média")) : typeof row.slug === "string" ? row.slug : typeof row.organization === "string" ? row.organization : ""}</p></div><span className={section.table === "site_settings" || row.is_published ? "admin-status published" : "admin-status"}>{t(section.table === "site_settings" ? "Actif" : row.is_published ? "Publié" : "Brouillon")}</span><div className="admin-record-actions">
               {section.table === "projects" && <><input id={`project-cover-${row.id}`} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${t("Choisir une image pour")} ${titleFor(row, section)}`} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void replaceProjectCover(row, file); }} /><Button variant="outline" size="sm" disabled={busy} onClick={() => document.getElementById(`project-cover-${row.id}`)?.click()} aria-label={`${t("Remplacer l’image de couverture de")} ${titleFor(row, section)}`}><ImagePlus size={15} aria-hidden="true" /><span>{t("Changer l’image")}</span></Button></>}
-              <Button variant="outline" size="sm" onClick={() => setEditing(row)} aria-label={`${t("Modifier")} ${titleFor(row, section)}`}><Pencil size={15} aria-hidden="true" /><span>{t("Modifier")}</span></Button><Button variant="outline" size="sm" onClick={() => void deleteRow(row)} disabled={busy} aria-label={`${t("Supprimer")} ${titleFor(row, section)}`}><Trash2 size={15} aria-hidden="true" /><span>{t("Supprimer")}</span></Button></div></article>)}
+              <Button variant="outline" size="sm" onClick={() => setEditing(row)} aria-label={`${t("Modifier")} ${titleFor(row, section)}`}><Pencil size={15} aria-hidden="true" /><span>{t("Modifier")}</span></Button>{section.table !== "site_settings" && <Button variant="outline" size="sm" onClick={() => void deleteRow(row)} disabled={busy} aria-label={`${t("Supprimer")} ${titleFor(row, section)}`}><Trash2 size={15} aria-hidden="true" /><span>{t("Supprimer")}</span></Button>}</div></article>)}
           </div>}
           <p className="admin-security-note">{t("Les droits sont contrôlés par Supabase à chaque opération. L’interface ne donne aucun droit supplémentaire à ton compte.")}</p>
         </section>
@@ -452,9 +478,12 @@ function RecordEditor({ section, row, categories, projects, busy, onCancel, onSa
     const initial: Record<string, unknown> = {};
     for (const field of section.fields) {
       const value = row[field.name];
+      const defaultValue = section.table === "site_settings"
+        ? DEFAULT_SITE_SETTINGS[field.name as keyof SiteSettings]
+        : undefined;
       initial[field.name] = field.kind === "checkbox" ? value === true
         : field.kind === "list" && Array.isArray(value) ? value.join(", ")
-        : value == null ? (field.kind === "number" ? 0 : "") : value;
+        : value == null ? defaultValue ?? (field.kind === "number" ? 0 : "") : value;
     }
     if (section.singleton) initial.id = 1;
     return initial;
@@ -499,9 +528,9 @@ function RecordEditor({ section, row, categories, projects, busy, onCancel, onSa
       {section.table === "project_media" && !isNew && <p className="admin-current-file">{t("Fichier actuel :")} {String(row.storage_path ?? "")}</p>}
       {section.fields.filter((field) => !(section.table === "project_media" && field.name === "is_cover" && (row.media_type === "video" || file?.type.startsWith("video/")))).map((field) => <label key={field.name} className={field.kind === "checkbox" ? "admin-check-field" : "admin-field"}>
         {field.kind === "checkbox" ? <><input type="checkbox" checked={values[field.name] === true} onChange={(event) => setValue(field.name, event.target.checked)} />{t(field.label)}</> : <>{t(field.label)}
-          {field.kind === "textarea" ? <Textarea required={field.name === "description" && section.table === "projects"} rows={3} value={String(values[field.name] ?? "")} onChange={(event) => setValue(field.name, event.target.value)} />
-            : field.kind === "select" ? <select value={String(values[field.name] ?? "")} required={field.name === "category_id" && section.table === "projects" || field.name === "project_id"} onChange={(event) => setValue(field.name, event.target.value || null)}><option value="">{t(field.name === "category_id" ? "Sans catégorie" : "Choisir…")}</option>{optionsFor(field).map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}</select>
-              : <Input type={field.kind === "list" ? "text" : field.kind ?? "text"} min={field.kind === "number" ? 0 : undefined} required={["title", "name", "slug", "alt_text", "entry_type", "platform", "url", "display_name", "professional_title"].includes(field.name)} value={String(values[field.name] ?? "")} onChange={(event) => setValue(field.name, event.target.value)} />}
+          {field.kind === "textarea" ? <Textarea required={field.name === "description" && section.table === "projects" || field.name === "site_description"} rows={3} value={String(values[field.name] ?? "")} onChange={(event) => setValue(field.name, event.target.value)} />
+            : field.kind === "select" ? <select value={String(values[field.name] ?? "")} required={field.name === "category_id" && section.table === "projects" || field.name === "project_id" || section.table === "site_settings" && ["default_language", "default_theme"].includes(field.name)} onChange={(event) => setValue(field.name, event.target.value || null)}><option value="">{t(field.name === "category_id" ? "Sans catégorie" : "Choisir…")}</option>{optionsFor(field).map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}</select>
+              : <Input type={field.kind === "list" ? "text" : field.kind ?? "text"} min={field.kind === "number" ? 0 : undefined} required={["title", "site_title", "site_description", "name", "slug", "alt_text", "entry_type", "platform", "url", "display_name", "professional_title"].includes(field.name)} value={String(values[field.name] ?? "")} onChange={(event) => setValue(field.name, event.target.value)} />}
           {field.hint && <span className="admin-field-hint">{t(field.hint)}</span>}</>}
       </label>)}
       {formError && <p className="admin-error" role="alert">{formError}</p>}

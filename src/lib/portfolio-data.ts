@@ -37,17 +37,31 @@ export const navigation = [
   { label: "Contact", to: "/contact" },
 ] as const;
 
-export function pageHead(title: string, description: string) {
-  const fullTitle = `${title} — Salimata Gueye, Référente Digitale`;
+export function pageHead(title: string, description: string, siteTitle = "Salimata Gueye — Référente Digitale", siteDescription = description) {
+  const fullTitle = `${title} — ${siteTitle}`;
   return {
     meta: [
       { title: fullTitle },
-      { name: "description", content: description },
+      { name: "description", content: siteDescription },
       { property: "og:title", content: fullTitle },
-      { property: "og:description", content: description },
+      { property: "og:description", content: siteDescription },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   };
+}
+
+export function pageHeadFromMatches(
+  matches: Array<{ loaderData?: unknown }>,
+  title: string,
+  description: string,
+) {
+  const rootSettings = matches[0]?.loaderData as { site_title?: string; site_description?: string } | undefined;
+  return pageHead(
+    title,
+    description,
+    rootSettings?.site_title || "Salimata Gueye — Référente Digitale",
+    rootSettings?.site_description || description,
+  );
 }
 

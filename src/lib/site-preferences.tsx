@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings";
 
 export type SiteLanguage = "fr" | "en";
 export type SiteTheme = "light" | "dark";
@@ -116,6 +117,22 @@ const englishUi: Record<string, string> = {
   "Écrivez votre message.": "Please write your message.",
   "Espace sécurisé": "Secure workspace",
   "Administration": "Administration",
+  "Paramètres du site": "Site settings",
+  "Réglages généraux du portfolio.": "General portfolio settings.",
+  "Référencement et aperçu social": "SEO and social preview",
+  "Titre SEO du site": "Website SEO title",
+  "Description SEO": "SEO description",
+  "Image d’aperçu (URL)": "Preview image (URL)",
+  "Lien public vers une image de partage, au format JPG, PNG ou WebP.": "Public link to a share image in JPG, PNG or WebP format.",
+  "Langue par défaut": "Default language",
+  "Thème par défaut": "Default theme",
+  "Français": "French",
+  "Anglais": "English",
+  "Clair": "Light",
+  "Sombre": "Dark",
+  "Paramètres globaux enregistrés. Les visiteurs pourront toujours choisir leur langue et leur thème.": "Global settings saved. Visitors can still choose their own language and theme.",
+  "La table des paramètres du site doit d’abord être créée dans Supabase via Lovable.": "The site settings table must first be created in Supabase through Lovable.",
+  "Actif": "Active",
   "Gère les informations déjà fournies pour ton portfolio.": "Manage the information already provided for your portfolio.",
   "Déconnexion": "Sign out",
   "Rubriques à gérer": "Sections to manage",
@@ -309,22 +326,26 @@ type Preferences = {
   setLanguage: (language: SiteLanguage) => void;
   toggleTheme: () => void;
   t: (text: string) => string;
+  siteSettings: SiteSettings;
+  setSiteSettings: (settings: SiteSettings) => void;
 };
 
 const PreferencesContext = createContext<Preferences | null>(null);
 
-export function SitePreferencesProvider({ children }: { children: ReactNode }) {
+export function SitePreferencesProvider({ children, initialSiteSettings = DEFAULT_SITE_SETTINGS }: { children: ReactNode; initialSiteSettings?: SiteSettings }) {
   const [language, setLanguage] = useState<SiteLanguage>("fr");
   const [theme, setTheme] = useState<SiteTheme>("light");
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(initialSiteSettings);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const savedLanguage = window.localStorage.getItem("portfolio-language");
     const savedTheme = window.localStorage.getItem("portfolio-theme");
-    if (savedLanguage === "en" || savedLanguage === "fr") setLanguage(savedLanguage);
-    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+    setSiteSettings(initialSiteSettings);
+    setLanguage(savedLanguage === "en" || savedLanguage === "fr" ? savedLanguage : initialSiteSettings.default_language);
+    setTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : initialSiteSettings.default_theme);
     setReady(true);
-  }, []);
+  }, [initialSiteSettings]);
 
   useEffect(() => {
     if (!ready) return;
@@ -344,7 +365,9 @@ export function SitePreferencesProvider({ children }: { children: ReactNode }) {
     setLanguage,
     toggleTheme: () => setTheme((current) => current === "dark" ? "light" : "dark"),
     t: (text) => language === "en" ? englishUi[text] ?? text : text,
-  }), [language, theme]);
+    siteSettings,
+    setSiteSettings,
+  }), [language, theme, siteSettings]);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

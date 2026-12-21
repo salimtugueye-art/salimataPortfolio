@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { JourneySection } from "@/components/portfolio-sections";
-import { pageHead } from "@/lib/portfolio-data";
+import { pageHeadFromMatches } from "@/lib/portfolio-data";
 export const Route = createFileRoute("/parcours")({
-  head: () =>
-    pageHead(
+  head: ({ matches }) =>
+    pageHeadFromMatches(
+      matches,
       "Formations & parcours",
       "Le parcours de formation de Salimata Gueye, Référente Digitale en formation, dans les métiers du numérique et de la création.",
     ),

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProjectsSection } from "@/components/portfolio-sections";
-import { pageHead } from "@/lib/portfolio-data";
+import { pageHeadFromMatches } from "@/lib/portfolio-data";
 export const Route = createFileRoute("/projets/")({
-  head: () =>
-    pageHead(
+  head: ({ matches }) =>
+    pageHeadFromMatches(
+      matches,
       "Projets & réalisations",
       "Découvrez HUMEUR CAFÉ, projet d’identité visuelle, et Trouve ton activité, projet UX/UI, dans le portfolio de Salimata Gueye.",
     ),
