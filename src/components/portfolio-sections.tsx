@@ -319,6 +319,7 @@ export function ContactSection({ standalone = false }: { standalone?: boolean })
   const { data } = usePortfolioContent();
   const { language, t } = useSitePreferences();
   const Heading = standalone ? "h1" : "h2";
+  const whatsappNumber = data?.contact?.whatsapp_number?.replace(/\D/g, "");
   return (
     <section id="contact" className="section-band section-peach">
       <div className="page-width contact-grid">
@@ -334,7 +335,30 @@ export function ContactSection({ standalone = false }: { standalone?: boolean })
               {data?.contact?.public_email ? <a href={`mailto:${data.contact.public_email}`}>{data.contact.public_email}</a> : t("Mes coordonnées et mes réseaux seront ajoutés une fois validés.")} {t("Ce formulaire n’envoie pas encore de message.")}
             </span>
           </div>
-          {(data?.socials ?? []).length > 0 && <ul className="contact-socials">{data?.socials.map((social) => <li key={social.id}><a href={social.url} target="_blank" rel="noreferrer">{translateContent(social.label ?? social.platform, language)}</a></li>)}</ul>}
+          <div className="contact-actions">
+            {whatsappNumber && (
+              <Button className="whatsapp-button" asChild>
+                <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
+                  <MessageSquare aria-hidden="true" />
+                  WhatsApp
+                </a>
+              </Button>
+            )}
+            {(data?.socials ?? []).length > 0 && (
+              <ul className="contact-socials">
+                {data.socials.map((social) => {
+                  const isWhatsApp = social.platform?.toLowerCase().includes("whatsapp");
+                  return (
+                    <li key={social.id} className={isWhatsApp ? "whatsapp-social" : undefined}>
+                      <a href={social.url} target="_blank" rel="noreferrer">
+                        {translateContent(social.label ?? social.platform, language)}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
         <ContactForm />
       </div>

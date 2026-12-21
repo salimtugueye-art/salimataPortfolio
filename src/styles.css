@@ -748,6 +748,58 @@ h4 {
   flex-shrink: 0;
   margin-top: 2px;
 }
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+.whatsapp-button {
+  background: #25D366;
+  border-color: #25D366;
+  color: #FFFFFF;
+  box-shadow: none;
+}
+.whatsapp-button:hover {
+  background: #1DAE54;
+  border-color: #1DAE54;
+  color: #FFFFFF;
+}
+.whatsapp-button:focus-visible {
+  outline: 3px solid #128C7E;
+  outline-offset: 3px;
+}
+.contact-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contact-socials a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.contact-socials .whatsapp-social a {
+  background: #25D366;
+  border-color: #25D366;
+  color: #FFFFFF;
+}
+.contact-socials .whatsapp-social a:hover {
+  background: #1DAE54;
+  border-color: #1DAE54;
+  color: #FFFFFF;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
