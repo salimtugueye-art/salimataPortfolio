@@ -25,14 +25,17 @@ export function Hero() {
     <section className="hero page-width" aria-labelledby="hero-title">
       <div className="hero-grid">
         <div>
-          <span className="eyebrow">{t("Création, communication & numérique")}</span>
+          <span className="eyebrow">{t("Bonjour, je suis")}</span>
           <h1 id="hero-title">
             {profile?.display_name?.split(" ")[0] ?? ""}
             <br />
-            {profile?.display_name?.split(" ").slice(1).join(" ") ?? ""}<span className="text-secondary">.</span>
+            {profile?.display_name?.split(" ").slice(1).join(" ") ?? ""}
+            <span className="text-secondary">.</span>
           </h1>
           <p className="hero-role">{translateContent(profile?.professional_title, language)}</p>
-          {profile?.tagline && <p className="hero-copy">{translateContent(profile.tagline, language)}</p>}
+          {profile?.tagline && (
+            <p className="hero-copy">{translateContent(profile.tagline, language)}</p>
+          )}
           <div className="hero-actions">
             <Button variant="portfolio" size="portfolio" asChild>
               <Link to="/projets">
@@ -45,9 +48,25 @@ export function Hero() {
               </Link>
             </Button>
           </div>
+          {(data?.socials ?? []).length > 0 && (
+            <nav className="hero-socials" aria-label={t("Liens sociaux")}>
+              {data?.socials.map((social) => (
+                <a key={social.id} href={social.url} target="_blank" rel="noreferrer">
+                  {translateContent(social.label ?? social.platform, language)}
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
         <div className="portrait-composition">
-          {profile && <Portrait priority src={profile.photo_signed_url ?? profile.photo_url ?? undefined} alt={translateContent(profile.photo_alt, language) || undefined} />}
+          {profile && (
+            <Portrait
+              priority
+              src={profile.photo_signed_url ?? profile.photo_url ?? undefined}
+              alt={translateContent(profile.photo_alt, language) || undefined}
+            />
+          )}
           <div className="portrait-note">
             <Sparkles strokeWidth={1.3} />
             <div>
@@ -58,7 +77,9 @@ export function Hero() {
       </div>
       <div className="hero-bottom">
         <div className="domain-list">
-          {(data?.skills ?? []).map((skill) => <span key={skill.id}>{skill.name}</span>)}
+          {(data?.skills ?? []).map((skill) => (
+            <span key={skill.id}>{skill.name}</span>
+          ))}
         </div>
         <a className="scroll-cue" href="#a-propos">
           <span>{t("Un peu plus sur moi")}</span>

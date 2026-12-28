@@ -26,6 +26,7 @@ const englishUi: Record<string, string> = {
   "Changer la langue en français": "Switch language to French",
   "Activer le mode sombre": "Turn on dark mode",
   "Activer le mode clair": "Turn on light mode",
+  "Bonjour, je suis": "Hello, I’m",
   "Création, communication & numérique": "Creative, communication & digital",
   "Découvrir mes projets": "Explore my work",
   "Me contacter": "Get in touch",
